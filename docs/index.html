@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
-  <title>Legacy Device &amp; Router Opener — Open 192.168.1.1 (Android, Windows, Linux, macOS)</title>
-  <meta name="description" content="Free, offline, open-source Android, Windows, Linux, and macOS utility to open old routers (192.168.1.1), HP printers, Dell iDRAC, HPE iLO, and switches blocked by ERR_SSL_VERSION_OR_CIPHER_MISMATCH.">
+  <title>Fix ERR_SSL_VERSION_OR_CIPHER_MISMATCH on 192.168.1.1 Routers, HP Printers &amp; iDRAC/iLO</title>
+  <meta name="description" content="Free, offline, open-source tool for Android, Windows, Linux, and macOS to open 192.168.1.1 routers, HP printer EWS pages, Dell iDRAC, HPE iLO, and old switches blocked by Chrome, Edge, or Android with ERR_SSL_VERSION_OR_CIPHER_MISMATCH.">
   <link rel="canonical" href="https://3laa.me/legacy-router-opener/">
   <link rel="alternate" hreflang="en" href="https://3laa.me/legacy-router-opener/">
   <link rel="alternate" hreflang="ar" href="https://3laa.me/legacy-router-opener/ar/">
   <link rel="alternate" hreflang="x-default" href="https://3laa.me/legacy-router-opener/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://3laa.me/legacy-router-opener/">
-  <meta property="og:title" content="Legacy Device &amp; Router Opener — Open 192.168.1.1 (Android, Windows, Linux, macOS)">
-  <meta property="og:description" content="Free, offline, open-source Android, Windows, Linux, and macOS utility to open old routers (192.168.1.1), HP printers, Dell iDRAC, HPE iLO, and switches blocked by ERR_SSL_VERSION_OR_CIPHER_MISMATCH.">
+  <meta property="og:title" content="Fix ERR_SSL_VERSION_OR_CIPHER_MISMATCH on 192.168.1.1 Routers, HP Printers &amp; iDRAC/iLO">
+  <meta property="og:description" content="Free, offline, open-source tool for Android, Windows, Linux, and macOS to open 192.168.1.1 routers, HP printer EWS pages, Dell iDRAC, HPE iLO, and old switches blocked by Chrome, Edge, or Android with ERR_SSL_VERSION_OR_CIPHER_MISMATCH.">
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="ar_EG">
   <meta property="og:image" content="https://3laa.me/legacy-router-opener/screenshots/opener-en-light.png">
@@ -48,6 +48,39 @@
       "https://github.com/Alaa7Hany/legacy-router-opener/releases/latest/download/legacy-router-opener",
       "https://github.com/Alaa7Hany/legacy-router-opener/releases/latest/download/legacy-router-opener-macos-arm64",
       "https://github.com/Alaa7Hany/legacy-router-opener/releases/latest/download/legacy-router-opener-macos-amd64"
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "inLanguage": "en",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Why does 192.168.1.1 fail with ERR_SSL_VERSION_OR_CIPHER_MISMATCH on Chrome or Android?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Modern Chrome, Edge, Firefox, Safari, and Android 10–16 permanently removed TLS 1.0, TLS 1.1, SSLv3, and older ciphers, so there is no longer an \"Advanced → Proceed\" button for older routers, switches, and embedded web servers. Legacy Device & Router Opener bridges the legacy TLS handshake locally on your device so the admin page opens normally."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which routers, HP printers, and server panels are supported?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "It works with older home and ISP routers (Huawei HG531, HG532, HG630, DG8045, ZTE H108N/H168N, TP-Link, and D-Link), HP LaserJet and OfficeJet EWS printer pages, Dell iDRAC 6/7, and HPE iLO 2/3/4. It also opens APC UPS management cards, old QNAP and Synology NAS units, IP cameras, and Cisco or HP switches without needing a Windows 7 VM or outdated browser."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is it safe, free, and offline?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes—it is 100% free, GPLv3 open source, and runs completely offline on localhost with zero ads or telemetry. It requires no root or VPN on Android (1.37 MB APK), and exits automatically on desktop when you close the browser tab."
+        }
+      }
     ]
   }
   </script>
@@ -162,6 +195,22 @@
       </details>
     </div>
   </main>
+
+  <section class="shell-width faq-section" aria-labelledby="faq-heading">
+    <h2 id="faq-heading">Frequently asked questions</h2>
+    <article class="faq-item">
+      <h3>Why does 192.168.1.1 fail with ERR_SSL_VERSION_OR_CIPHER_MISMATCH on Chrome or Android?</h3>
+      <p>Modern Chrome, Edge, Firefox, Safari, and Android 10–16 permanently removed TLS 1.0, TLS 1.1, SSLv3, and older ciphers, so there is no longer an "Advanced → Proceed" button for older routers, switches, and embedded web servers. Legacy Device &amp; Router Opener bridges the legacy TLS handshake locally on your device so the admin page opens normally.</p>
+    </article>
+    <article class="faq-item">
+      <h3>Which routers, HP printers, and server panels are supported?</h3>
+      <p>It works with older home and ISP routers (Huawei HG531, HG532, HG630, DG8045, ZTE H108N/H168N, TP-Link, and D-Link), HP LaserJet and OfficeJet EWS printer pages, Dell iDRAC 6/7, and HPE iLO 2/3/4. It also opens APC UPS management cards, old QNAP and Synology NAS units, IP cameras, and Cisco or HP switches without needing a Windows 7 VM or outdated browser.</p>
+    </article>
+    <article class="faq-item">
+      <h3>Is it safe, free, and offline?</h3>
+      <p>Yes—it is 100% free, GPLv3 open source, and runs completely offline on localhost with zero ads or telemetry. It requires no root or VPN on Android (1.37 MB APK), and exits automatically on desktop when you close the browser tab.</p>
+    </article>
+  </section>
 
   <footer class="shell-width site-footer">
     <nav class="footer-links" aria-label="Project links">
