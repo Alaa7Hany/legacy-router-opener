@@ -22,9 +22,9 @@ class AppContainer(context: Context) {
         Thread(runnable, "router-app-bg").apply { isDaemon = true }
     }
 
-    val messages: BridgeMessages = BridgeMessages(appContext)
+    val messages = BridgeMessages(appContext)
 
-    val controller: ProxyController = ProxyController(
+    val controller = ProxyController(
         preferences = SharedPreferencesStore(appContext),
         gatewayProvider = AndroidGatewayProvider(appContext),
         serviceController = AndroidProxyServiceController(appContext),
