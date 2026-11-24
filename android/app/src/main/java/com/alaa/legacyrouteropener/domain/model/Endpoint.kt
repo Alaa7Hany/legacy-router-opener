@@ -4,8 +4,6 @@ import java.net.Inet6Address
 import java.net.InetAddress
 import java.util.Locale
 
-class EndpointParseException(val error: ValidationError) : IllegalArgumentException(error.messageKey)
-
 data class Endpoint(
     val host: String,
     val port: Int,
@@ -77,5 +75,3 @@ data class Endpoint(
         }
     }
 }
-
-fun redactQuery(value: String): String = value.substringBefore('?') + if ('?' in value) "?<redacted>" else ""

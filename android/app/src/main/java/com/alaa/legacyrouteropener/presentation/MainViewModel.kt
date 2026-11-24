@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.alaa.legacyrouteropener.domain.model.AppLanguage
 import com.alaa.legacyrouteropener.domain.model.HardwarePreset
-import com.alaa.legacyrouteropener.domain.server.ProxyController
+import com.alaa.legacyrouteropener.domain.session.ProxyController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

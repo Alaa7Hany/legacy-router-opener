@@ -250,7 +250,7 @@ private fun PresetPicker(id: String, msg: (String) -> String, choose: (HardwareP
             Text("▾", color = colors.muted)
         }
         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-            HardwarePreset.all.forEach { preset ->
+            HardwarePreset.entries.forEach { preset ->
                 DropdownMenuItem(text = { Text(msg("preset_${preset.id}_name")) }, onClick = {
                     choose(preset)
                     expanded = false

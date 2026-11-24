@@ -1,6 +1,8 @@
 package com.alaa.legacyrouteropener
 
 import android.app.Application
+import com.alaa.legacyrouteropener.di.AppContainer
+import kotlinx.coroutines.launch
 
 class LegacyRouterApplication : Application() {
     lateinit var container: AppContainer
@@ -9,7 +11,7 @@ class LegacyRouterApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        container.backgroundExecutor.execute {
+        container.applicationScope.launch {
             container.controller.refreshGateway()
         }
     }

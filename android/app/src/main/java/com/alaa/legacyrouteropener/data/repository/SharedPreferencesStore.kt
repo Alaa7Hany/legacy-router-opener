@@ -2,7 +2,7 @@ package com.alaa.legacyrouteropener.data.repository
 
 import android.content.Context
 import com.alaa.legacyrouteropener.domain.model.AppLanguage
-import com.alaa.legacyrouteropener.domain.server.PreferencesStore
+import com.alaa.legacyrouteropener.domain.repository.PreferencesStore
 
 internal class SharedPreferencesStore(context: Context) : PreferencesStore {
     private val preferences = context.applicationContext.getSharedPreferences("opener", Context.MODE_PRIVATE)

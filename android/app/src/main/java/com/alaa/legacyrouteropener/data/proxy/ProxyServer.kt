@@ -6,7 +6,6 @@ import com.alaa.legacyrouteropener.domain.model.HardwarePreset
 import com.alaa.legacyrouteropener.data.network.RouterRequest
 import com.alaa.legacyrouteropener.data.network.RouterResponse
 import com.alaa.legacyrouteropener.domain.model.TlsInfo
-import com.alaa.legacyrouteropener.domain.model.redactQuery
 import com.alaa.legacyrouteropener.data.network.*
 import com.alaa.legacyrouteropener.data.repository.SessionCookieJar
 import java.io.Closeable
@@ -15,7 +14,7 @@ import java.io.IOException
 internal class ProxyServer(
     private val endpoint: Endpoint,
     private val authority: String,
-    private val preset: HardwarePreset,
+    preset: HardwarePreset,
     private val budget: MemoryBudget,
     private val upstream: RouterHttpClient,
     private val language: () -> AppLanguage,
@@ -23,7 +22,8 @@ internal class ProxyServer(
     private val telemetry: (TlsInfo) -> Unit,
     private val log: (String) -> Unit
 ) : Closeable {
-    private val jar = SessionCookieJar(preset.seedCookies)
+    private val presetConfig = preset.toConfig()
+    private val jar = SessionCookieJar(presetConfig.seedCookies)
     private val cache = StaticCache()
     private val errorPageRenderer = ErrorPageRenderer(message)
     private val browserCookies = linkedSetOf<Pair<String, String>>()
@@ -83,7 +83,7 @@ internal class ProxyServer(
         responseHeaders.keys.removeAll(stripResponseHeaders)
         val transformer = ResponseTransformer(used, authority)
         responseHeaders["location"]?.let { values ->
-            responseHeaders["location"] = values.map { transformer.redirect(it, preset.rewriteSingleLabelHost) }
+            responseHeaders["location"] = values.map { transformer.redirect(it, presetConfig.rewriteSingleLabelHost) }
         }
         val mime = ResponseTransformer.mimeType(request.path, responseHeaders.first("content-type"))
         responseHeaders["content-type"] = listOf(mime)

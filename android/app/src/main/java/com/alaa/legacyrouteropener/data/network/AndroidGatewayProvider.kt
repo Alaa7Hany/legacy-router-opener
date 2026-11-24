@@ -4,7 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
-import com.alaa.legacyrouteropener.domain.server.GatewayProvider
+import com.alaa.legacyrouteropener.domain.repository.GatewayProvider
 import java.net.Inet4Address
 
 internal class AndroidGatewayProvider(context: Context) : GatewayProvider {

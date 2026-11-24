@@ -6,15 +6,18 @@ import com.alaa.legacyrouteropener.domain.model.Endpoint
 import com.alaa.legacyrouteropener.domain.model.HardwarePreset
 import com.alaa.legacyrouteropener.domain.model.TlsInfo
 import com.alaa.legacyrouteropener.domain.model.ValidationError
-import com.alaa.legacyrouteropener.domain.server.GatewayProvider
-import com.alaa.legacyrouteropener.domain.server.PreferencesStore
-import com.alaa.legacyrouteropener.domain.server.ProxyController
-import com.alaa.legacyrouteropener.domain.server.ProxyServiceController
-import com.alaa.legacyrouteropener.domain.server.ProxySession
-import com.alaa.legacyrouteropener.domain.server.ProxySessionFactory
-import com.alaa.legacyrouteropener.domain.server.SessionCookieCleaner
+import com.alaa.legacyrouteropener.domain.repository.GatewayProvider
+import com.alaa.legacyrouteropener.domain.repository.PreferencesStore
+import com.alaa.legacyrouteropener.domain.service.ProxyServiceController
+import com.alaa.legacyrouteropener.domain.session.ProxyController
+import com.alaa.legacyrouteropener.domain.session.ProxySession
+import com.alaa.legacyrouteropener.domain.session.ProxySessionFactory
+import com.alaa.legacyrouteropener.domain.session.SessionCookieCleaner
 import org.junit.Assert.*
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 class ProxyControllerTest {
     private class FakePreferences(
@@ -70,7 +73,6 @@ class ProxyControllerTest {
             endpoint: Endpoint,
             preset: HardwarePreset,
             language: () -> AppLanguage,
-            message: (AppLanguage, String) -> String,
             telemetry: (TlsInfo) -> Unit,
             log: (String) -> Unit
         ): ProxySession? {
@@ -88,7 +90,7 @@ class ProxyControllerTest {
         service: FakeServiceController = FakeServiceController(),
         cookies: FakeCookieCleaner = FakeCookieCleaner(),
         factory: FakeSessionFactory = FakeSessionFactory()
-    ) = ProxyController(prefs, gateway, service, cookies, factory, AppLanguage.EN) { _, key -> key }
+    ) = ProxyController(prefs, gateway, service, cookies, factory, AppLanguage.EN)
 
     @Test fun validationMapsToTypedErrorsWithoutStartingSession() {
         val factory = FakeSessionFactory()
@@ -171,5 +173,34 @@ class ProxyControllerTest {
 
         ctrl.clearLogs()
         assertTrue(ctrl.logs.value.isEmpty())
+    }
+
+    @Test fun refreshGatewayInFlightDoesNotOverwriteConcurrentUserEdit() {
+        val started = CountDownLatch(1)
+        val proceed = CountDownLatch(1)
+        val slowGateway = object : GatewayProvider {
+            override fun detectGatewayIp(): String {
+                started.countDown()
+                assertTrue(proceed.await(3, TimeUnit.SECONDS))
+                return "192.168.0.1"
+            }
+        }
+        val ctrl = ProxyController(
+            FakePreferences(),
+            slowGateway,
+            FakeServiceController(),
+            FakeCookieCleaner(),
+            FakeSessionFactory(),
+            AppLanguage.EN
+        )
+        val refreshThread = thread { ctrl.refreshGateway() }
+        assertTrue(started.await(3, TimeUnit.SECONDS))
+
+        ctrl.changeAddress("10.0.0.5")
+        proceed.countDown()
+        refreshThread.join(3000)
+
+        assertEquals("192.168.0.1", ctrl.state.value.detectedGateway)
+        assertEquals("10.0.0.5", ctrl.state.value.routerIp)
     }
 }

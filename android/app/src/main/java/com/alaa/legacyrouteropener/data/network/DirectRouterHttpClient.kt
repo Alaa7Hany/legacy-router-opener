@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit
 
 internal class DirectRouterHttpClient(
     private val target: Endpoint,
-    private val preset: HardwarePreset,
+    preset: HardwarePreset,
     private val budget: MemoryBudget,
     private val sockets: SocketRegistry,
     private val blockedPort: Int,
@@ -29,7 +29,8 @@ internal class DirectRouterHttpClient(
 ) : RouterHttpClient {
     private data class Attempt(val endpoint: Endpoint, val profile: TlsProfile?)
     private class BeforeWrite(val failure: IOException, val connected: Boolean, val plaintext: Boolean) : IOException()
-    private val slots = Semaphore(preset.sockets, true)
+    private val presetConfig = preset.toConfig()
+    private val slots = Semaphore(presetConfig.sockets, true)
     @Volatile private var preferred: Attempt? = null
 
     override fun send(request: RouterRequest, cookies: String): UpstreamResult {
@@ -80,7 +81,7 @@ internal class DirectRouterHttpClient(
     private fun buildAttempts(cached: Attempt?): ArrayDeque<Attempt> {
         val attempts = ArrayDeque<Attempt>()
         if (cached != null) attempts.add(cached)
-        val profiles = if (!target.tls) listOf(null) else if (preset.preferLegacyTls) {
+        val profiles = if (!target.tls) listOf(null) else if (presetConfig.preferLegacyTls) {
             listOf(TlsProfile.LEGACY_STRIPPED, TlsProfile.MODERN, TlsProfile.SSLV3_ONLY)
         } else {
             listOf(TlsProfile.MODERN, TlsProfile.LEGACY_STRIPPED, TlsProfile.SSLV3_ONLY)

@@ -225,7 +225,7 @@ class ProxyWireTest {
     }
 
     @Test fun legacyRouterCookiesSurviveSubpathsAndOldClock() {
-        val jar = SessionCookieJar(HardwarePreset.find("auto").seedCookies)
+        val jar = SessionCookieJar(HardwarePreset.find("auto").toConfig().seedCookies)
         jar.save(listOf("SessionID_R3=abc123; Expires=Sun, 02 Jan 2000 22:00:00 GMT; Path=/index; Secure; HttpOnly"))
         val merged = jar.merge(emptyList())
         assertTrue(merged.contains("SessionID_R3=abc123"))

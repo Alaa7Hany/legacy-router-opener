@@ -1,4 +1,4 @@
-package com.alaa.legacyrouteropener.domain.server
+package com.alaa.legacyrouteropener.domain.session
 
 import com.alaa.legacyrouteropener.domain.model.AppLanguage
 import com.alaa.legacyrouteropener.domain.model.BannerMessage
@@ -7,6 +7,9 @@ import com.alaa.legacyrouteropener.domain.model.EndpointParseException
 import com.alaa.legacyrouteropener.domain.model.HardwarePreset
 import com.alaa.legacyrouteropener.domain.model.ProxyState
 import com.alaa.legacyrouteropener.domain.model.ValidationError
+import com.alaa.legacyrouteropener.domain.repository.GatewayProvider
+import com.alaa.legacyrouteropener.domain.repository.PreferencesStore
+import com.alaa.legacyrouteropener.domain.service.ProxyServiceController
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -17,11 +20,10 @@ class ProxyController(
     private val serviceController: ProxyServiceController,
     private val cookieCleaner: SessionCookieCleaner,
     private val sessionFactory: ProxySessionFactory,
-    defaultLanguage: AppLanguage,
-    private val message: (AppLanguage, String) -> String
+    defaultLanguage: AppLanguage
 ) {
     private val initialSavedTarget = preferences.loadTarget()
-    @Volatile private var userEditedAddress = initialSavedTarget != null
+    private var userEditedAddress = initialSavedTarget != null
 
     private val mutableState = MutableStateFlow(
         ProxyState(
@@ -39,12 +41,15 @@ class ProxyController(
 
     fun refreshGateway() {
         val detected = gatewayProvider.detectGatewayIp()
-        mutableState.update { current ->
-            val updatedRouterIp = if (!userEditedAddress && detected != null) detected else current.routerIp
-            current.copy(detectedGateway = detected, routerIp = updatedRouterIp)
+        synchronized(this) {
+            mutableState.update { current ->
+                val updatedRouterIp = if (!userEditedAddress && detected != null) detected else current.routerIp
+                current.copy(detectedGateway = detected, routerIp = updatedRouterIp)
+            }
         }
     }
 
+    @Synchronized
     fun changeAddress(address: String) {
         userEditedAddress = true
         mutableState.update {
@@ -52,10 +57,14 @@ class ProxyController(
         }
     }
 
-    fun choosePreset(preset: HardwarePreset) = mutableState.update {
-        it.copy(presetId = preset.id, validationError = null, banner = null)
+    @Synchronized
+    fun choosePreset(preset: HardwarePreset) {
+        mutableState.update {
+            it.copy(presetId = preset.id, validationError = null, banner = null)
+        }
     }
 
+    @Synchronized
     fun useDetected() {
         val detected = mutableState.value.detectedGateway
         if (detected == null) {
@@ -69,9 +78,12 @@ class ProxyController(
     }
 
     fun chooseLanguage(language: AppLanguage) {
-        mutableState.update { it.copy(language = language) }
-        preferences.saveLanguage(language)
-        synchronized(this) { active?.endpoint?.authority }?.let(serviceController::start)
+        val activeAuthority = synchronized(this) {
+            mutableState.update { it.copy(language = language) }
+            preferences.saveLanguage(language)
+            active?.endpoint?.authority
+        }
+        activeAuthority?.let(serviceController::start)
     }
 
     fun clearLogs() {
@@ -138,7 +150,6 @@ class ProxyController(
             endpoint = endpoint,
             preset = preset,
             language = { mutableState.value.language },
-            message = message,
             telemetry = { value ->
                 mutableState.update { if (it.activeUrl == sessionUrl) it.copy(tlsInfo = value) else it }
             },

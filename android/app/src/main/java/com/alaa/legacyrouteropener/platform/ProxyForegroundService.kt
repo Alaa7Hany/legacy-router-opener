@@ -9,21 +9,16 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
 import android.util.Log
-import android.webkit.CookieManager
-import android.webkit.WebStorage
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.alaa.legacyrouteropener.LegacyRouterApplication
 import com.alaa.legacyrouteropener.R
 import com.alaa.legacyrouteropener.domain.model.AppLanguage
-import com.alaa.legacyrouteropener.domain.server.ProxyServiceController
-import com.alaa.legacyrouteropener.domain.server.SessionCookieCleaner
 import com.alaa.legacyrouteropener.presentation.MainActivity
+import kotlinx.coroutines.launch
 
 class ProxyForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
@@ -33,7 +28,7 @@ class ProxyForegroundService : Service() {
         if (intent?.action == ACTION_STOP) {
             stopForegroundCompat()
             stopSelf()
-            container.backgroundExecutor.execute { container.controller.stop() }
+            container.applicationScope.launch { container.controller.stop() }
             return START_NOT_STICKY
         }
 
@@ -128,29 +123,6 @@ class ProxyForegroundService : Service() {
         fun stop(context: Context) {
             runCatching { context.stopService(Intent(context, ProxyForegroundService::class.java)) }
                 .onFailure { Log.w(TAG, "Unable to stop foreground service: ${it.message}") }
-        }
-    }
-}
-
-internal class AndroidProxyServiceController(context: Context) : ProxyServiceController {
-    private val appContext = context.applicationContext
-
-    override fun start(target: String) = ProxyForegroundService.start(appContext, target)
-
-    override fun stop() = ProxyForegroundService.stop(appContext)
-}
-
-internal class WebViewCookieCleaner(
-    private val mainHandler: Handler = Handler(Looper.getMainLooper())
-) : SessionCookieCleaner {
-    override fun clear(url: String, cookies: List<Pair<String, String>>) {
-        mainHandler.post {
-            val storage = CookieManager.getInstance()
-            for ((name, path) in cookies) {
-                storage.setCookie(url, "$name=; Path=$path; Max-Age=0")
-            }
-            storage.flush()
-            WebStorage.getInstance().deleteOrigin(url.trimEnd('/'))
         }
     }
 }

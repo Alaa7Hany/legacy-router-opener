@@ -1,7 +1,7 @@
 package com.alaa.legacyrouteropener.data.proxy
 
-import com.alaa.legacyrouteropener.domain.server.ProxySession
-import com.alaa.legacyrouteropener.domain.server.ProxySessionFactory
+import com.alaa.legacyrouteropener.domain.session.ProxySession
+import com.alaa.legacyrouteropener.domain.session.ProxySessionFactory
 import com.alaa.legacyrouteropener.domain.model.AppLanguage
 import com.alaa.legacyrouteropener.domain.model.Endpoint
 import com.alaa.legacyrouteropener.domain.model.HardwarePreset
@@ -15,6 +15,7 @@ import java.security.SecureRandom
 import java.util.Locale
 
 internal class DefaultProxySessionFactory(
+    private val message: (AppLanguage, String) -> String,
     private val memory: MemoryBudget = MemoryBudget(),
     private val rng: SecureRandom = SecureRandom()
 ) : ProxySessionFactory {
@@ -22,7 +23,6 @@ internal class DefaultProxySessionFactory(
         endpoint: Endpoint,
         preset: HardwarePreset,
         language: () -> AppLanguage,
-        message: (AppLanguage, String) -> String,
         telemetry: (TlsInfo) -> Unit,
         log: (String) -> Unit
     ): ProxySession? {
