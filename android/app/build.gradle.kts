@@ -96,6 +96,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.bouncycastle.bcpkix)
+    testImplementation(libs.kotlinx.coroutines.test)
 
     // Debug tooling
     debugImplementation(libs.androidx.compose.ui.tooling)

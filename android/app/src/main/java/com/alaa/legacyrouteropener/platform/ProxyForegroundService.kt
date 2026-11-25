@@ -15,9 +15,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.alaa.legacyrouteropener.LegacyRouterApplication
+import com.alaa.legacyrouteropener.MainActivity
 import com.alaa.legacyrouteropener.R
 import com.alaa.legacyrouteropener.domain.model.AppLanguage
-import com.alaa.legacyrouteropener.presentation.MainActivity
 import kotlinx.coroutines.launch
 
 class ProxyForegroundService : Service() {

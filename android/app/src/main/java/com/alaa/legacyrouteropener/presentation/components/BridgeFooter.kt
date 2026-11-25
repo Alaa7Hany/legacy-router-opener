@@ -19,17 +19,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alaa.legacyrouteropener.ui.theme.LocalBridgeColors
 
-private data class FooterLinkItem(
-    val labelKey: String,
-    val url: String,
-    val icon: ImageVector
-)
-
-private val footerLinkItems = listOf(
-    FooterLinkItem("footer_website", "https://3laa.me/legacy-router-opener/", BridgeIcons.Globe),
-    FooterLinkItem("footer_source", "https://github.com/Alaa7Hany/legacy-router-opener", BridgeIcons.GitHub)
-)
-
 @Composable
 internal fun BridgeFooter(
     msg: (String) -> String,
@@ -42,16 +31,17 @@ internal fun BridgeFooter(
         horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        footerLinkItems.forEachIndexed { index, item ->
-            if (index > 0) {
-                Text("·", color = colors.muted, fontSize = 13.sp)
-            }
-            FooterLinkButton(
-                label = msg(item.labelKey),
-                icon = item.icon,
-                onClick = { onOpenUrl(item.url) }
-            )
-        }
+        FooterLinkButton(
+            label = msg("footer_website"),
+            icon = BridgeIcons.Globe,
+            onClick = { onOpenUrl("https://3laa.me/legacy-router-opener/") }
+        )
+        Text("·", color = colors.muted, fontSize = 13.sp)
+        FooterLinkButton(
+            label = msg("footer_source"),
+            icon = BridgeIcons.GitHub,
+            onClick = { onOpenUrl("https://github.com/Alaa7Hany/legacy-router-opener") }
+        )
     }
 }
 

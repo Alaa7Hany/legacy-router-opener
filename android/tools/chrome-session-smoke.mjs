@@ -21,7 +21,7 @@ function adb(...args) {
 }
 
 function launchOpener() {
-    adb('shell', 'am', 'start', '-f', '0x04000000', '-n', app + '/com.alaa.legacyrouteropener.presentation.MainActivity');
+    adb('shell', 'am', 'start', '-f', '0x04000000', '-n', app + '/com.alaa.legacyrouteropener.MainActivity');
 }
 
 async function tree() {

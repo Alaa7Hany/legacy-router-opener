@@ -11,7 +11,8 @@ import com.alaa.legacyrouteropener.domain.model.AppLanguage
 import com.alaa.legacyrouteropener.domain.session.ProxyController
 import com.alaa.legacyrouteropener.platform.AndroidProxyServiceController
 import com.alaa.legacyrouteropener.platform.WebViewCookieCleaner
-import com.alaa.legacyrouteropener.presentation.MainViewModel
+import com.alaa.legacyrouteropener.presentation.home.viewmodel.HomeViewModel
+import com.alaa.legacyrouteropener.presentation.webview.viewmodel.RouterWebViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,11 +35,19 @@ class AppContainer(context: Context) {
         defaultLanguage = AppLanguage.fromLocaleLanguage(appContext.resources.configuration.locales[0].language)
     )
 
-    val mainViewModelFactory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+    val homeViewModelFactory: ViewModelProvider.Factory = object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            require(modelClass == MainViewModel::class.java) { "Unknown ViewModel class: ${modelClass.name}" }
-            return MainViewModel(controller) as T
+            require(modelClass == HomeViewModel::class.java) { "Unknown ViewModel class: ${modelClass.name}" }
+            return HomeViewModel(controller) as T
+        }
+    }
+
+    fun routerWebViewModelFactory(sessionUrl: String): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            require(modelClass == RouterWebViewModel::class.java) { "Unknown ViewModel class: ${modelClass.name}" }
+            return RouterWebViewModel(sessionUrl, controller) as T
         }
     }
 }
