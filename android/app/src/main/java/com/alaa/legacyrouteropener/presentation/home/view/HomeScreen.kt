@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.provider.Browser
@@ -50,6 +51,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,6 +59,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.alaa.legacyrouteropener.domain.model.AppLanguage
+import com.alaa.legacyrouteropener.domain.model.BannerMessage
+import com.alaa.legacyrouteropener.domain.model.ProxyState
+import com.alaa.legacyrouteropener.domain.model.TlsInfo
 import com.alaa.legacyrouteropener.presentation.components.BridgeFooter
 import com.alaa.legacyrouteropener.presentation.components.BridgeLink
 import com.alaa.legacyrouteropener.presentation.components.DisclosureRow
@@ -281,5 +286,94 @@ internal fun HomeContent(
                 )
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun HomeContentIdlePreview() {
+    val state = HomeUiState(
+        proxy = ProxyState(
+            routerIp = "192.168.1.1",
+            detectedGateway = "192.168.1.1"
+        )
+    )
+    LegacyRouterOpenerTheme(AppLanguage.EN) {
+        HomeContent(
+            state = state,
+            logsProvider = { emptyList() },
+            msg = { key -> previewHomeMessage(AppLanguage.EN, key) },
+            onIntent = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun HomeContentRunningDarkRtlPreview() {
+    val state = HomeUiState(
+        proxy = ProxyState(
+            routerIp = "192.168.1.1",
+            detectedGateway = "192.168.1.1",
+            language = AppLanguage.AR,
+            activeUrl = "http://preview.localhost:8080/",
+            activeTarget = "192.168.1.1",
+            tlsInfo = TlsInfo(
+                target = "192.168.1.1",
+                protocol = "TLSv1.0",
+                cipherSuite = "TLS_RSA_WITH_RC4_128_SHA",
+                peerSubject = "CN=Router"
+            ),
+            banner = BannerMessage.CHANGES_SAVED
+        )
+    )
+    val sampleLogs = listOf(
+        "[PROXY] 192.168.1.1",
+        "[GET] /",
+        "[200] /"
+    )
+    LegacyRouterOpenerTheme(AppLanguage.AR) {
+        HomeContent(
+            state = state,
+            logsProvider = { sampleLogs },
+            msg = { key -> previewHomeMessage(AppLanguage.AR, key) },
+            onIntent = {}
+        )
+    }
+}
+
+private fun previewHomeMessage(language: AppLanguage, key: String): String = when (language) {
+    AppLanguage.EN -> when (key) {
+        "app_title" -> "Router Page Opener"
+        "language_label" -> "Language"
+        "device_address" -> "Device address"
+        "open_router" -> "Open router page"
+        "open_external" -> "Open in external browser"
+        "fix_login" -> "Fix stuck login"
+        "login_help_label" -> "What does fixing a stuck login do?"
+        "change_device" -> "Change device"
+        "connection_details" -> "Connection details"
+        "proxy_active" -> "Local proxy is active."
+        "stop_proxy" -> "Stop local proxy"
+        "footer_website" -> "Website"
+        "footer_source" -> "GitHub"
+        else -> key
+    }
+    AppLanguage.AR -> when (key) {
+        "app_title" -> "فاتح صفحات الراوتر"
+        "language_label" -> "اللغة"
+        "device_address" -> "عنوان الجهاز"
+        "open_router" -> "فتح صفحة الراوتر"
+        "open_external" -> "فتح في المتصفح الخارجي"
+        "fix_login" -> "حل مشكلة تسجيل الدخول"
+        "login_help_label" -> "ماذا يفعل خيار حل مشكلة تسجيل الدخول؟"
+        "changes_saved" -> "تم حفظ التغييرات."
+        "change_device" -> "تغيير الجهاز"
+        "connection_details" -> "تفاصيل الاتصال"
+        "proxy_active" -> "الوكيل المحلي يعمل."
+        "stop_proxy" -> "إيقاف الوكيل المحلي"
+        "footer_website" -> "الموقع"
+        "footer_source" -> "GitHub"
+        else -> key
     }
 }

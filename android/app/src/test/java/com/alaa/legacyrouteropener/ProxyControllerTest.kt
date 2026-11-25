@@ -1,18 +1,13 @@
 package com.alaa.legacyrouteropener
 
-import com.alaa.legacyrouteropener.domain.model.AppLanguage
 import com.alaa.legacyrouteropener.domain.model.BannerMessage
-import com.alaa.legacyrouteropener.domain.model.Endpoint
-import com.alaa.legacyrouteropener.domain.model.HardwarePreset
-import com.alaa.legacyrouteropener.domain.model.TlsInfo
 import com.alaa.legacyrouteropener.domain.model.ValidationError
 import com.alaa.legacyrouteropener.domain.repository.GatewayProvider
-import com.alaa.legacyrouteropener.domain.repository.PreferencesStore
-import com.alaa.legacyrouteropener.domain.service.ProxyServiceController
-import com.alaa.legacyrouteropener.domain.session.ProxyController
-import com.alaa.legacyrouteropener.domain.session.ProxySession
-import com.alaa.legacyrouteropener.domain.session.ProxySessionFactory
-import com.alaa.legacyrouteropener.domain.session.SessionCookieCleaner
+import com.alaa.legacyrouteropener.fakes.FakeGatewayProvider
+import com.alaa.legacyrouteropener.fakes.FakeProxyServiceController
+import com.alaa.legacyrouteropener.fakes.FakeProxySessionFactory
+import com.alaa.legacyrouteropener.fakes.FakeSessionCookieCleaner
+import com.alaa.legacyrouteropener.fakes.createTestProxyController
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -24,81 +19,9 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 class ProxyControllerTest {
-    private class FakePreferences(
-        var target: String? = null,
-        var presetId: String? = null,
-        var language: AppLanguage? = null
-    ) : PreferencesStore {
-        override fun loadTarget() = target
-        override fun saveTarget(target: String, presetId: String) {
-            this.target = target
-            this.presetId = presetId
-        }
-        override fun loadPresetId() = presetId
-        override fun loadLanguage() = language
-        override fun saveLanguage(language: AppLanguage) { this.language = language }
-    }
-
-    private class FakeGateway(var gateway: String? = null) : GatewayProvider {
-        override fun detectGatewayIp() = gateway
-    }
-
-    private class FakeServiceController : ProxyServiceController {
-        val started = mutableListOf<String>()
-        var stops = 0
-        override fun start(target: String) { started += target }
-        override fun stop() { stops++ }
-    }
-
-    private class FakeCookieCleaner : SessionCookieCleaner {
-        val cleared = mutableListOf<Pair<String, List<Pair<String, String>>>>()
-        override fun clear(url: String, cookies: List<Pair<String, String>>) {
-            cleared += url to cookies
-        }
-    }
-
-    private class FakeSession(
-        override val endpoint: Endpoint,
-        override val preset: HardwarePreset,
-        override val url: String,
-        val emitLog: (String) -> Unit,
-        val cookies: List<Pair<String, String>> = listOf("sid" to "/")
-    ) : ProxySession {
-        var started = false
-        var closed = false
-        override fun start() { started = true }
-        override fun retiredCookies() = cookies
-        override fun close() { closed = true }
-    }
-
-    private class FakeSessionFactory(var shouldFail: Boolean = false) : ProxySessionFactory {
-        val created = mutableListOf<FakeSession>()
-        override fun create(
-            endpoint: Endpoint,
-            preset: HardwarePreset,
-            language: () -> AppLanguage,
-            telemetry: (TlsInfo) -> Unit,
-            log: (String) -> Unit
-        ): ProxySession? {
-            if (shouldFail) return null
-            val index = created.size + 1
-            return FakeSession(endpoint, preset, "http://session$index.localhost:8080/", log).also {
-                created += it
-            }
-        }
-    }
-
-    private fun controller(
-        prefs: FakePreferences = FakePreferences(),
-        gateway: FakeGateway = FakeGateway("192.168.1.1"),
-        service: FakeServiceController = FakeServiceController(),
-        cookies: FakeCookieCleaner = FakeCookieCleaner(),
-        factory: FakeSessionFactory = FakeSessionFactory()
-    ) = ProxyController(prefs, gateway, service, cookies, factory, AppLanguage.EN)
-
     @Test fun validationMapsToTypedErrorsWithoutStartingSession() {
-        val factory = FakeSessionFactory()
-        val ctrl = controller(factory = factory)
+        val factory = FakeProxySessionFactory()
+        val ctrl = createTestProxyController(sessionFactory = factory)
 
         ctrl.changeAddress("   ")
         assertNull(ctrl.open())
@@ -116,10 +39,14 @@ class ProxyControllerTest {
     }
 
     @Test fun openReusesMatchingSessionAndRetiresOnChangeOrReset() {
-        val service = FakeServiceController()
-        val cookies = FakeCookieCleaner()
-        val factory = FakeSessionFactory()
-        val ctrl = controller(service = service, cookies = cookies, factory = factory)
+        val service = FakeProxyServiceController()
+        val cookies = FakeSessionCookieCleaner()
+        val factory = FakeProxySessionFactory()
+        val ctrl = createTestProxyController(
+            serviceController = service,
+            cookieCleaner = cookies,
+            sessionFactory = factory
+        )
 
         val firstUrl = ctrl.open()
         assertEquals("http://session1.localhost:8080/", firstUrl)
@@ -147,8 +74,8 @@ class ProxyControllerTest {
     }
 
     @Test fun refreshGatewayUpdatesUneditedTargetButPreservesUserEdit() {
-        val gateway = FakeGateway("192.168.0.1")
-        val ctrl = controller(gateway = gateway)
+        val gateway = FakeGatewayProvider("192.168.0.1")
+        val ctrl = createTestProxyController(gatewayProvider = gateway)
 
         ctrl.refreshGateway()
         assertEquals("192.168.0.1", ctrl.state.value.detectedGateway)
@@ -166,8 +93,8 @@ class ProxyControllerTest {
     }
 
     @Test fun logsUpdateIndependentlyFromProxyState() {
-        val factory = FakeSessionFactory()
-        val ctrl = controller(factory = factory)
+        val factory = FakeProxySessionFactory()
+        val ctrl = createTestProxyController(sessionFactory = factory)
         ctrl.open()
         val stateBefore = ctrl.state.value
 
@@ -189,14 +116,7 @@ class ProxyControllerTest {
                 return "192.168.0.1"
             }
         }
-        val ctrl = ProxyController(
-            FakePreferences(),
-            slowGateway,
-            FakeServiceController(),
-            FakeCookieCleaner(),
-            FakeSessionFactory(),
-            AppLanguage.EN
-        )
+        val ctrl = createTestProxyController(gatewayProvider = slowGateway)
         val refreshThread = thread { ctrl.refreshGateway() }
         assertTrue(started.await(3, TimeUnit.SECONDS))
 
