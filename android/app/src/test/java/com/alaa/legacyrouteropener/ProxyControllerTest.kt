@@ -13,7 +13,11 @@ import com.alaa.legacyrouteropener.domain.session.ProxyController
 import com.alaa.legacyrouteropener.domain.session.ProxySession
 import com.alaa.legacyrouteropener.domain.session.ProxySessionFactory
 import com.alaa.legacyrouteropener.domain.session.SessionCookieCleaner
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit

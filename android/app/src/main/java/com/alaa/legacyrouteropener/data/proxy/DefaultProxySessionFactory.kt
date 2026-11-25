@@ -6,9 +6,9 @@ import com.alaa.legacyrouteropener.domain.model.AppLanguage
 import com.alaa.legacyrouteropener.domain.model.Endpoint
 import com.alaa.legacyrouteropener.domain.model.HardwarePreset
 import com.alaa.legacyrouteropener.domain.model.TlsInfo
-import com.alaa.legacyrouteropener.data.network.DirectRouterHttpClient
-import com.alaa.legacyrouteropener.data.network.MemoryBudget
-import com.alaa.legacyrouteropener.data.network.SocketRegistry
+import com.alaa.legacyrouteropener.data.network.client.DirectRouterHttpClient
+import com.alaa.legacyrouteropener.data.network.io.MemoryBudget
+import com.alaa.legacyrouteropener.data.network.io.SocketRegistry
 import java.io.IOException
 import java.net.BindException
 import java.security.SecureRandom
@@ -44,26 +44,5 @@ internal class DefaultProxySessionFactory(
         val client = DirectRouterHttpClient(endpoint, preset, memory, sockets, listener.port, "http://$authority")
         val proxy = ProxyServer(endpoint, authority, preset, memory, client, language, message, telemetry, log)
         return LiveProxySession(endpoint, preset, url, listener, sockets, proxy)
-    }
-
-    private class LiveProxySession(
-        override val endpoint: Endpoint,
-        override val preset: HardwarePreset,
-        override val url: String,
-        private val listener: LocalHttpServer,
-        private val sockets: SocketRegistry,
-        private val proxy: ProxyServer
-    ) : ProxySession {
-        override fun start() {
-            listener.start(proxy::serve)
-        }
-
-        override fun retiredCookies(): List<Pair<String, String>> = proxy.retiredCookies()
-
-        override fun close() {
-            sockets.close()
-            listener.close()
-            proxy.close()
-        }
     }
 }

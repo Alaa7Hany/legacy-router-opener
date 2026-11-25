@@ -1,13 +1,20 @@
 package com.alaa.legacyrouteropener.data.proxy
 
+import com.alaa.legacyrouteropener.data.network.client.RouterHttpClient
+import com.alaa.legacyrouteropener.data.network.client.toConfig
+import com.alaa.legacyrouteropener.data.network.http.Headers
+import com.alaa.legacyrouteropener.data.network.http.HttpWireCodec
+import com.alaa.legacyrouteropener.data.network.http.RouterRequest
+import com.alaa.legacyrouteropener.data.network.http.RouterResponse
+import com.alaa.legacyrouteropener.data.network.http.first
+import com.alaa.legacyrouteropener.data.network.io.BudgetExceeded
+import com.alaa.legacyrouteropener.data.network.io.MemoryBudget
+import com.alaa.legacyrouteropener.data.network.io.WireBody
+import com.alaa.legacyrouteropener.data.repository.SessionCookieJar
 import com.alaa.legacyrouteropener.domain.model.AppLanguage
 import com.alaa.legacyrouteropener.domain.model.Endpoint
 import com.alaa.legacyrouteropener.domain.model.HardwarePreset
-import com.alaa.legacyrouteropener.data.network.RouterRequest
-import com.alaa.legacyrouteropener.data.network.RouterResponse
 import com.alaa.legacyrouteropener.domain.model.TlsInfo
-import com.alaa.legacyrouteropener.data.network.*
-import com.alaa.legacyrouteropener.data.repository.SessionCookieJar
 import java.io.Closeable
 import java.io.IOException
 
@@ -165,73 +172,6 @@ internal class ProxyServer(
                 ?.substringAfter('=')?.takeIf { it.startsWith('/') } ?: defaultPath
             if (browserCookies.size == 256) browserCookies.remove(browserCookies.first())
             browserCookies.add(name to cookiePath)
-        }
-    }
-
-    private class StaticCache {
-        private data class Asset(val headers: Headers, val payload: ByteArray, val reservation: Closeable)
-        private val entries = LinkedHashMap<String, Asset>(16, .75f, true)
-        private var size = 0
-
-        @Synchronized
-        fun get(path: String, budget: MemoryBudget): RouterResponse? {
-            val asset = entries[path] ?: return null
-            val body = WireBody(budget)
-            try {
-                body.write(asset.payload)
-                return RouterResponse(200, asset.headers, body)
-            } catch (_: BudgetExceeded) {
-                body.close()
-                return null
-            }
-        }
-
-        @Synchronized
-        fun put(path: String, headers: Headers, body: WireBody, budget: MemoryBudget) {
-            val byteSize = body.size
-            val reservation = try {
-                budget.reserve(byteSize)
-            } catch (_: BudgetExceeded) {
-                return
-            }
-            try {
-                val payload = ByteArray(byteSize)
-                body.inputStream().use { input ->
-                    var offset = 0
-                    while (offset < payload.size) {
-                        val read = input.read(payload, offset, payload.size - offset)
-                        if (read < 0) break
-                        offset += read
-                    }
-                    if (offset != payload.size) {
-                        reservation.close()
-                        return
-                    }
-                }
-                entries.remove(path)?.let { existing ->
-                    size -= existing.payload.size
-                    existing.reservation.close()
-                }
-                while (entries.size >= 128 || size + byteSize > 8 * MIB) {
-                    val first = entries.entries.iterator()
-                    val evicted = first.next().value
-                    size -= evicted.payload.size
-                    evicted.reservation.close()
-                    first.remove()
-                }
-                entries[path] = Asset(headers, payload, reservation)
-                size += byteSize
-            } catch (failure: Throwable) {
-                reservation.close()
-                throw failure
-            }
-        }
-
-        @Synchronized
-        fun clear() {
-            entries.values.forEach { it.reservation.close() }
-            entries.clear()
-            size = 0
         }
     }
 

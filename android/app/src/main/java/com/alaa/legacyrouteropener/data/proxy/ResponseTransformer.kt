@@ -1,10 +1,10 @@
 package com.alaa.legacyrouteropener.data.proxy
 
 import com.alaa.legacyrouteropener.domain.model.Endpoint
-import com.alaa.legacyrouteropener.data.network.BodyTooLarge
-import com.alaa.legacyrouteropener.data.network.MIB
-import com.alaa.legacyrouteropener.data.network.MemoryBudget
-import com.alaa.legacyrouteropener.data.network.WireBody
+import com.alaa.legacyrouteropener.data.network.io.BodyTooLarge
+import com.alaa.legacyrouteropener.data.network.io.MIB
+import com.alaa.legacyrouteropener.data.network.io.MemoryBudget
+import com.alaa.legacyrouteropener.data.network.io.WireBody
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.nio.CharBuffer

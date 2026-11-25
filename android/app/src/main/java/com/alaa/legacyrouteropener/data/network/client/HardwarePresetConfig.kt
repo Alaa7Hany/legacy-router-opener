@@ -1,4 +1,4 @@
-package com.alaa.legacyrouteropener.data.network
+package com.alaa.legacyrouteropener.data.network.client
 
 import com.alaa.legacyrouteropener.domain.model.HardwarePreset
 

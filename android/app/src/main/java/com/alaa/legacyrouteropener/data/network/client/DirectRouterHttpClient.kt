@@ -1,12 +1,23 @@
-package com.alaa.legacyrouteropener.data.network
+package com.alaa.legacyrouteropener.data.network.client
 
+import com.alaa.legacyrouteropener.data.network.http.Headers
+import com.alaa.legacyrouteropener.data.network.http.HttpWireCodec
+import com.alaa.legacyrouteropener.data.network.http.RouterRequest
+import com.alaa.legacyrouteropener.data.network.http.RouterResponse
+import com.alaa.legacyrouteropener.data.network.http.first
+import com.alaa.legacyrouteropener.data.network.io.MemoryBudget
+import com.alaa.legacyrouteropener.data.network.io.SocketDeadline
+import com.alaa.legacyrouteropener.data.network.io.SocketRegistry
+import com.alaa.legacyrouteropener.data.network.io.WireBody
+import com.alaa.legacyrouteropener.data.network.tls.HandshakeInput
+import com.alaa.legacyrouteropener.data.network.tls.LegacyRouterTlsClient
+import com.alaa.legacyrouteropener.data.network.tls.TlsProfile
 import com.alaa.legacyrouteropener.domain.model.Endpoint
 import com.alaa.legacyrouteropener.domain.model.HardwarePreset
 import com.alaa.legacyrouteropener.domain.model.TlsInfo
 import org.bouncycastle.tls.TlsClientProtocol
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
-import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -239,26 +250,5 @@ internal class DirectRouterHttpClient(
         val strippedUpstreamHeaders = setOf(
             "host", "cookie", "if-modified-since", "if-none-match", "upgrade-insecure-requests"
         )
-    }
-}
-
-private class HandshakeInput(stream: InputStream) : FilterInputStream(stream) {
-    private val prefix = ByteArray(16)
-    private var size = 0
-
-    override fun read(): Int = super.read().also { if (it >= 0 && size < prefix.size) prefix[size++] = it.toByte() }
-
-    override fun read(bytes: ByteArray, offset: Int, length: Int): Int =
-        super.read(bytes, offset, length).also { count ->
-            if (count > 0 && size < prefix.size) {
-                val copied = minOf(count, prefix.size - size)
-                bytes.copyInto(prefix, size, offset, offset + copied)
-                size += copied
-            }
-        }
-
-    fun isPlaintext(): Boolean {
-        val text = String(prefix, 0, size, Charsets.US_ASCII).lowercase()
-        return text.startsWith("http/") || text.startsWith("<html") || text.startsWith("<!doc")
     }
 }

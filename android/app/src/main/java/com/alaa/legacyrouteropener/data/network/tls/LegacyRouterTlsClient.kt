@@ -1,8 +1,22 @@
-package com.alaa.legacyrouteropener.data.network
+package com.alaa.legacyrouteropener.data.network.tls
 
 import com.alaa.legacyrouteropener.domain.model.Endpoint
 import com.alaa.legacyrouteropener.domain.model.TlsInfo
-import org.bouncycastle.tls.*
+import org.bouncycastle.tls.AlertDescription
+import org.bouncycastle.tls.CertificateRequest
+import org.bouncycastle.tls.CipherSuite
+import org.bouncycastle.tls.DefaultTlsClient
+import org.bouncycastle.tls.DefaultTlsDHGroupVerifier
+import org.bouncycastle.tls.ExtensionType
+import org.bouncycastle.tls.NameType
+import org.bouncycastle.tls.ProtocolVersion
+import org.bouncycastle.tls.RenegotiationPolicy
+import org.bouncycastle.tls.ServerName
+import org.bouncycastle.tls.TlsAuthentication
+import org.bouncycastle.tls.TlsCredentials
+import org.bouncycastle.tls.TlsDHGroupVerifier
+import org.bouncycastle.tls.TlsFatalAlert
+import org.bouncycastle.tls.TlsServerCertificate
 import org.bouncycastle.tls.crypto.DHGroup
 import java.io.ByteArrayInputStream
 import java.security.cert.CertificateFactory
@@ -11,8 +25,6 @@ import java.security.interfaces.DSAKey
 import java.security.interfaces.ECKey
 import java.security.interfaces.RSAKey
 import java.util.Hashtable
-
-internal enum class TlsProfile { MODERN, LEGACY_STRIPPED, SSLV3_ONLY }
 
 internal class LegacyRouterTlsClient(
     private val endpoint: Endpoint,

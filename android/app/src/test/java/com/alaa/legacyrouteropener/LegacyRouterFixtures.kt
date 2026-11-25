@@ -1,6 +1,6 @@
 package com.alaa.legacyrouteropener
 
-import com.alaa.legacyrouteropener.data.network.HttpWireCodec
+import com.alaa.legacyrouteropener.data.network.http.HttpWireCodec
 import org.bouncycastle.tls.CipherSuite
 import org.bouncycastle.tls.ProtocolVersion
 import org.bouncycastle.tls.TlsServerProtocol

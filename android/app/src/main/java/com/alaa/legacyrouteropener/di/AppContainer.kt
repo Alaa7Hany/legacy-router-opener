@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.alaa.legacyrouteropener.data.i18n.BridgeMessages
-import com.alaa.legacyrouteropener.data.network.AndroidGatewayProvider
+import com.alaa.legacyrouteropener.data.network.gateway.AndroidGatewayProvider
 import com.alaa.legacyrouteropener.data.proxy.DefaultProxySessionFactory
 import com.alaa.legacyrouteropener.data.repository.SharedPreferencesStore
 import com.alaa.legacyrouteropener.domain.model.AppLanguage

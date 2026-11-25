@@ -1,5 +1,9 @@
-package com.alaa.legacyrouteropener.data.network
+package com.alaa.legacyrouteropener.data.network.http
 
+import com.alaa.legacyrouteropener.data.network.io.BodyTooLarge
+import com.alaa.legacyrouteropener.data.network.io.MIB
+import com.alaa.legacyrouteropener.data.network.io.MemoryBudget
+import com.alaa.legacyrouteropener.data.network.io.WireBody
 import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
@@ -8,12 +12,6 @@ import java.util.Locale
 import java.util.zip.GZIPInputStream
 import java.util.zip.Inflater
 import java.util.zip.InflaterInputStream
-
-internal typealias Headers = Map<String, List<String>>
-
-internal fun Headers.first(name: String) = get(name)?.firstOrNull()
-
-internal class HttpError(val status: Int) : IOException("HTTP $status")
 
 internal object HttpWireCodec {
     private const val LINE_LIMIT = 8192

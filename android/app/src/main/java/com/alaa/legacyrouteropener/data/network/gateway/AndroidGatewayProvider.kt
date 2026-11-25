@@ -1,4 +1,4 @@
-package com.alaa.legacyrouteropener.data.network
+package com.alaa.legacyrouteropener.data.network.gateway
 
 import android.content.Context
 import android.net.ConnectivityManager
