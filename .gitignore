@@ -45,6 +45,13 @@ desktop/tmp/
 desktop/legacy-router-opener
 desktop/legacy-router-opener-macos-arm64
 desktop/legacy-router-opener-macos-amd64
+store-submission/
+*.msix
+*.appx
+*.msixbundle
+*.appxbundle
+*.cer
+*.pfx
 .externalNativeBuild/
 .cxx/
 
