@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://3laa.me/legacy-router-opener/">Website (English)</a> · <a href="https://3laa.me/legacy-router-opener/ar/">الموقع (العربية)</a>
+  <a href="https://3laa.me/legacy-router-opener/">Website (English)</a> · <a href="https://3laa.me/legacy-router-opener/ar/">الموقع (العربية)</a> · <a href="https://apps.microsoft.com/detail/9PLR8BKXGW34">Microsoft Store</a>
 </p>
 
 <table align="center">
@@ -27,10 +27,12 @@
 
 ### Windows
 
-1. Download `legacy-router-opener.exe` from [GitHub Releases](https://github.com/Alaa7Hany/legacy-router-opener/releases) and double-click it — no install or runtime needed.
-2. Follow **Run the bridge** below.
+[![Get it from Microsoft](https://img.shields.io/badge/Microsoft_Store-Install-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://apps.microsoft.com/detail/9PLR8BKXGW34)
 
-> **Windows SmartScreen:** Release binaries are currently unsigned — click **More info** → **Run anyway**.
+- **Recommended — Microsoft Store** *(signed by Microsoft, no SmartScreen warning)*: Install from the [Microsoft Store](https://apps.microsoft.com/detail/9PLR8BKXGW34), then follow **Run the bridge** below.
+- **Portable / Offline (`.exe`):** Download `legacy-router-opener.exe` from [GitHub Releases](https://github.com/Alaa7Hany/legacy-router-opener/releases) and double-click it — no install or runtime needed. Then follow **Run the bridge** below.
+
+> **Windows SmartScreen:** The [Microsoft Store](https://apps.microsoft.com/detail/9PLR8BKXGW34) build is signed by Microsoft and avoids the SmartScreen prompt. The standalone portable `.exe` from GitHub Releases is unsigned — click **More info** → **Run anyway** if prompted.
 > Releases are built cleanly by GitHub Actions with `SHA256SUMS.txt` (`Get-FileHash .\legacy-router-opener.exe -Algorithm SHA256`).
 
 ### Linux
