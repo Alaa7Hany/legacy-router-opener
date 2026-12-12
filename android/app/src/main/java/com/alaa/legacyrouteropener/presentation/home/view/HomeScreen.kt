@@ -344,7 +344,7 @@ private fun HomeContentRunningDarkRtlPreview() {
 
 private fun previewHomeMessage(language: AppLanguage, key: String): String = when (language) {
     AppLanguage.EN -> when (key) {
-        "app_title" -> "Router Page Opener"
+        "app_title" -> "Legacy Router Opener"
         "language_label" -> "Language"
         "device_address" -> "Device address"
         "open_router" -> "Open router page"
@@ -360,7 +360,7 @@ private fun previewHomeMessage(language: AppLanguage, key: String): String = whe
         else -> key
     }
     AppLanguage.AR -> when (key) {
-        "app_title" -> "فاتح صفحات الراوتر"
+        "app_title" -> "فاتح صفحة الراوتر"
         "language_label" -> "اللغة"
         "device_address" -> "عنوان الجهاز"
         "open_router" -> "فتح صفحة الراوتر"

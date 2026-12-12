@@ -8,10 +8,17 @@ import android.provider.Browser
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -139,6 +146,7 @@ internal fun RouterWebViewContent(
 
     Scaffold(
         containerColor = colors.background,
+        contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
         topBar = {
             TopAppBar(
                 title = { Text(msg("router_page"), style = MaterialTheme.typography.titleMedium) },
@@ -155,6 +163,9 @@ internal fun RouterWebViewContent(
                         Icon(BridgeIcons.Open, msg("open_external"))
                     }
                 },
+                windowInsets = TopAppBarDefaults.windowInsets.union(
+                    WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
+                ),
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.card)
             )
         }
@@ -164,6 +175,7 @@ internal fun RouterWebViewContent(
                 .fillMaxSize()
                 .padding(insets)
                 .consumeWindowInsets(insets)
+                .imePadding()
         ) {
             if (state.progress < 100) {
                 LinearProgressIndicator(

@@ -1,6 +1,6 @@
 {
   "en": {
-    "app_title": "Router Page Opener",
+    "app_title": "Legacy Router Opener",
     "language_name": "English",
     "language_label": "Language",
     "device_address": "Device address",
@@ -40,10 +40,10 @@
     "back_to_opener": "Back to opener",
     "keep_tab_open": "Keep this tab open while using your router page.",
     "quit": "Quit app",
-    "quit_title": "Quit Router Page Opener?",
+    "quit_title": "Quit Legacy Router Opener?",
     "quit_help": "Any router pages opened through the app will disconnect.",
     "cancel": "Cancel",
-    "stopped_title": "Router Page Opener stopped",
+    "stopped_title": "Legacy Router Opener stopped",
     "stopped_help": "Open the app again to reconnect to your router.",
     "quit_wrong_origin": "Open Quit app from the opener and confirm there.",
     "quit_invalid_token": "This confirmation is invalid. Return to the opener and try again.",
@@ -79,7 +79,7 @@
     "footer_source": "GitHub"
   },
   "ar": {
-    "app_title": "فاتح صفحات الراوتر",
+    "app_title": "فاتح صفحة الراوتر",
     "language_name": "العربية",
     "language_label": "اللغة",
     "device_address": "عنوان الجهاز",

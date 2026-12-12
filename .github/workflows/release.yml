@@ -226,7 +226,7 @@ jobs:
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" 'platforms;android-35' 'build-tools;34.0.0'
+          "$SDKMANAGER" 'platforms;android-36' 'build-tools;36.0.0'
 
       - name: Verify Android versionName matches release version
         env:
@@ -274,7 +274,7 @@ jobs:
             echo "Expected signed release APK at $apk, but it was not produced." >&2
             exit 1
           fi
-          signer="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           verify_out="$("$signer" verify --verbose --print-certs "$apk")"
           printf '%s\n' "$verify_out"
 
