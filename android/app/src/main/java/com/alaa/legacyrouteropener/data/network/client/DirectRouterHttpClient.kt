@@ -18,9 +18,11 @@ import com.alaa.legacyrouteropener.domain.model.TlsInfo
 import org.bouncycastle.tls.TlsClientProtocol
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
+import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.ConnectException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -36,12 +38,20 @@ internal class DirectRouterHttpClient(
     private val sockets: SocketRegistry,
     private val blockedPort: Int,
     private val origin: String,
-    private val dnsResolver: (String) -> Array<InetAddress> = InetAddress::getAllByName
+    private val dnsResolver: (String) -> Array<InetAddress> = InetAddress::getAllByName,
+    private val socketConnector: (Socket, InetSocketAddress, Int) -> Unit = { socket, address, timeoutMs ->
+        socket.connect(address, timeoutMs)
+    }
 ) : RouterHttpClient {
     private data class Attempt(val endpoint: Endpoint, val profile: TlsProfile?)
-    private class BeforeWrite(val failure: IOException, val connected: Boolean, val plaintext: Boolean) : IOException()
+    private class BeforeWrite(
+        val staged: UpstreamStageException,
+        val connected: Boolean,
+        val plaintext: Boolean
+    ) : IOException(staged.message, staged)
     private val presetConfig = preset.toConfig()
     private val slots = Semaphore(presetConfig.sockets, true)
+    private val isImplicitTarget get() = !target.explicitScheme && !target.explicitPort
     @Volatile private var preferred: Attempt? = null
 
     override fun send(request: RouterRequest, cookies: String): UpstreamResult {
@@ -56,12 +66,20 @@ internal class DirectRouterHttpClient(
             while (attempts.isNotEmpty() && !sockets.closed) {
                 val attempt = attempts.removeFirst()
                 try {
-                    return connect(attempt, dns, request, cookies).also { preferred = attempt }
+                    return connect(attempt, dns, request, cookies).also { result ->
+                        if (shouldCachePreferred(attempt, result.response)) {
+                            preferred = attempt
+                        } else if (preferred == attempt) {
+                            preferred = null
+                        }
+                    }
                 } catch (failure: BeforeWrite) {
-                    last = failure.failure
+                    val staged = failure.staged
+                    val cause = staged.cause
+                    last = staged
                     val endpoint = attempt.endpoint
                     if (attempt == cached && !retriedCached &&
-                        (last is SocketException || last is java.io.EOFException)
+                        (cause is SocketException || cause is EOFException)
                     ) {
                         retriedCached = true
                         // Release the permit during retry backoff so scarce 2-socket presets don't stall.
@@ -73,9 +91,13 @@ internal class DirectRouterHttpClient(
                         attempts.addFirst(attempt)
                         continue
                     }
-                    enqueueHttpFallbackIfNeeded(endpoint, last, failure.plaintext, cached, attempts)
+                    val connectTimedOut = !failure.connected && cause is SocketTimeoutException
+                    if (connectTimedOut && endpoint.tls && isImplicitTarget) {
+                        attempts.removeAll { it.endpoint == endpoint }
+                    }
+                    enqueueHttpFallbackIfNeeded(endpoint, cause, connectTimedOut, failure.plaintext, cached, attempts)
                     if (attempt == cached) preferred = null
-                    if (!failure.connected && last is SocketTimeoutException) break
+                    if (connectTimedOut && !(endpoint.tls && isImplicitTarget && attempts.any { !it.endpoint.tls })) break
                 }
             }
             throw last ?: IOException("Session closed")
@@ -103,18 +125,30 @@ internal class DirectRouterHttpClient(
 
     private fun enqueueHttpFallbackIfNeeded(
         endpoint: Endpoint,
-        last: IOException,
+        cause: IOException,
+        connectTimedOut: Boolean,
         plaintext: Boolean,
         cached: Attempt?,
         attempts: ArrayDeque<Attempt>
     ) {
-        val implicitHttp = !target.explicitScheme && !target.explicitPort &&
-            (last is java.net.ConnectException || last is SocketException || last is java.io.EOFException)
+        val implicitHttp = isImplicitTarget &&
+            (connectTimedOut || cause is ConnectException || cause is SocketException || cause is EOFException)
         val customHttp = !target.explicitScheme && target.explicitPort && plaintext
         if (endpoint.tls && (implicitHttp || customHttp)) {
             val fallback = Attempt(endpoint.copy(tls = false, port = if (implicitHttp) 80 else endpoint.port), null)
             if (cached != fallback && fallback !in attempts) attempts.addLast(fallback)
         }
+    }
+
+    private fun shouldCachePreferred(attempt: Attempt, response: RouterResponse): Boolean {
+        if (!attempt.endpoint.tls && target.tls && response.status in 300..399) {
+            val location = response.headers.first("location")?.trim() ?: return true
+            val redirectedHost = httpsRedirectLocation.matchEntire(location)?.groupValues?.get(1)
+            if (redirectedHost != null && redirectedHost.equals(target.bracketedHost, ignoreCase = true)) {
+                return false
+            }
+        }
+        return true
     }
 
     private fun connect(
@@ -127,13 +161,16 @@ internal class DirectRouterHttpClient(
         var socket: Socket? = null
         var connected = false
         var startedWrite = false
+        var stage = UpstreamStage.CONNECT
         var inspection: HandshakeInput? = null
+        val connectTimeoutMs = if (isImplicitTarget) IMPLICIT_CONNECT_TIMEOUT_MS else DEFAULT_CONNECT_TIMEOUT_MS
         try {
-            socket = dialSocket(endpoint, addresses)
+            socket = dialSocket(endpoint, addresses, connectTimeoutMs)
             connected = true
             val rawInput = BufferedInputStream(socket.getInputStream())
             val rawOutput = socket.getOutputStream()
             val tls = attempt.profile?.let { profile ->
+                stage = UpstreamStage.TLS
                 val probe = HandshakeInput(rawInput)
                 inspection = probe
                 negotiateTls(socket, endpoint, profile, probe, rawOutput)
@@ -141,7 +178,8 @@ internal class DirectRouterHttpClient(
             val output = BufferedOutputStream(tls?.first?.outputStream ?: rawOutput, 8192)
             val input = BufferedInputStream(tls?.first?.inputStream ?: rawInput)
             val headers = buildUpstreamHeaders(endpoint, request, cookies)
-            SocketDeadline(socket, 15_000).use { deadline ->
+            stage = UpstreamStage.WRITE
+            SocketDeadline(socket, WRITE_TIMEOUT_MS).use { deadline ->
                 deadline.check()
                 startedWrite = true
                 HttpWireCodec.writeHead(output, "${request.method} ${request.path} HTTP/1.1", headers, canonicalNames = true)
@@ -149,12 +187,14 @@ internal class DirectRouterHttpClient(
                 output.flush()
             }
             request.body.close()
+            stage = UpstreamStage.READ
             val response = readUpstreamResponse(socket, input, request.method)
             val telemetry = tls?.second ?: TlsInfo(endpoint.authority, "HTTP")
             return UpstreamResult(response, endpoint, telemetry)
         } catch (failure: IOException) {
-            if (startedWrite || sockets.closed) throw failure
-            throw BeforeWrite(failure, connected, inspection?.isPlaintext() == true)
+            val staged = if (failure is UpstreamStageException) failure else UpstreamStageException(stage, endpoint.port, failure)
+            if (startedWrite || sockets.closed) throw staged
+            throw BeforeWrite(staged, connected, inspection?.isPlaintext() == true)
         } finally {
             if (socket != null) {
                 sockets.forget(socket)
@@ -163,7 +203,7 @@ internal class DirectRouterHttpClient(
         }
     }
 
-    private fun dialSocket(endpoint: Endpoint, addresses: List<InetAddress>): Socket {
+    private fun dialSocket(endpoint: Endpoint, addresses: List<InetAddress>, connectTimeoutMs: Int): Socket {
         // Use vetted numerical addresses for the dial. HTTP Host and TLS SNI still use the configured hostname.
         val allowed = addresses.filterNot { it.isLoopbackAddress && endpoint.port == blockedPort }
         if (allowed.isEmpty()) throw IOException("Self-proxy blocked")
@@ -172,7 +212,7 @@ internal class DirectRouterHttpClient(
             if (sockets.closed) throw IOException("Session closed")
             val candidate = sockets.track(Socket())
             try {
-                candidate.connect(InetSocketAddress(address, endpoint.port), 10_000)
+                socketConnector(candidate, InetSocketAddress(address, endpoint.port), connectTimeoutMs)
                 return candidate
             } catch (failure: IOException) {
                 sockets.forget(candidate)
@@ -192,7 +232,7 @@ internal class DirectRouterHttpClient(
     ): Pair<TlsClientProtocol, TlsInfo> {
         val protocol = TlsClientProtocol(probe, rawOutput)
         val client = LegacyRouterTlsClient(endpoint, profile)
-        SocketDeadline(socket, 10_000).use { deadline ->
+        SocketDeadline(socket, TLS_HANDSHAKE_TIMEOUT_MS).use { deadline ->
             deadline.check()
             protocol.connect(client)
         }
@@ -228,7 +268,7 @@ internal class DirectRouterHttpClient(
     }
 
     private fun readUpstreamResponse(socket: Socket, input: InputStream, method: String): RouterResponse {
-        val head = SocketDeadline(socket, 15_000).use {
+        val head = SocketDeadline(socket, RESPONSE_HEAD_TIMEOUT_MS).use {
             it.check()
             HttpWireCodec.readResponse(input)
         }
@@ -238,7 +278,7 @@ internal class DirectRouterHttpClient(
             !head.headers.containsKey("transfer-encoding") &&
             head.headers.first("connection")?.equals("close", ignoreCase = true) != true
         val body = if (HttpWireCodec.hasBody(method, head.status) && !keepAliveEmptyRedirect) {
-            SocketDeadline(socket, 30_000).use {
+            SocketDeadline(socket, RESPONSE_BODY_TIMEOUT_MS).use {
                 it.check()
                 HttpWireCodec.body(input, head.headers, budget, closeDelimited = true)
             }
@@ -247,6 +287,18 @@ internal class DirectRouterHttpClient(
     }
 
     private companion object {
+        const val IMPLICIT_CONNECT_TIMEOUT_MS = 5_000
+        const val DEFAULT_CONNECT_TIMEOUT_MS = 10_000
+        const val TLS_HANDSHAKE_TIMEOUT_MS = 10_000L
+        const val WRITE_TIMEOUT_MS = 15_000L
+        const val RESPONSE_HEAD_TIMEOUT_MS = 15_000L
+        const val RESPONSE_BODY_TIMEOUT_MS = 30_000L
+
+        val httpsRedirectLocation = Regex(
+            """^https://(\[[^\]]+]|[^/:?#]+)(?::[0-9]{1,5})?(?:[/?#].*)?$""",
+            RegexOption.IGNORE_CASE
+        )
+
         val strippedUpstreamHeaders = setOf(
             "host", "cookie", "if-modified-since", "if-none-match", "upgrade-insecure-requests"
         )

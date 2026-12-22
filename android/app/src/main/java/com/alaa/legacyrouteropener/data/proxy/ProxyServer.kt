@@ -1,6 +1,7 @@
 package com.alaa.legacyrouteropener.data.proxy
 
 import com.alaa.legacyrouteropener.data.network.client.RouterHttpClient
+import com.alaa.legacyrouteropener.data.network.client.UpstreamStageException
 import com.alaa.legacyrouteropener.data.network.client.toConfig
 import com.alaa.legacyrouteropener.data.network.http.Headers
 import com.alaa.legacyrouteropener.data.network.http.HttpWireCodec
@@ -15,6 +16,9 @@ import com.alaa.legacyrouteropener.domain.model.AppLanguage
 import com.alaa.legacyrouteropener.domain.model.Endpoint
 import com.alaa.legacyrouteropener.domain.model.HardwarePreset
 import com.alaa.legacyrouteropener.domain.model.TlsInfo
+import org.bouncycastle.tls.TlsException
+import org.bouncycastle.tls.TlsFatalAlert
+import org.bouncycastle.tls.TlsFatalAlertReceived
 import java.io.Closeable
 import java.io.IOException
 
@@ -64,12 +68,26 @@ internal class ProxyServer(
             Thread.currentThread().interrupt()
             badGateway()
         } catch (failure: IOException) {
-            log("[ERR] $safePath (${failure.javaClass.simpleName})")
+            log(formatErrorLog(safePath, failure))
             badGateway()
         } catch (failure: IllegalArgumentException) {
-            log("[ERR] $safePath (${failure.javaClass.simpleName})")
+            log(formatErrorLog(safePath, failure))
             badGateway()
         }
+    }
+
+    private fun formatErrorLog(safePath: String, failure: Throwable): String = when (failure) {
+        is UpstreamStageException ->
+            "[ERR] $safePath (${failure.stage.label} :${failure.port}, ${errorReason(failure.cause, "IOException")})"
+        else ->
+            "[ERR] $safePath (${errorReason(failure, "Error")})"
+    }
+
+    private fun errorReason(failure: Throwable, fallback: String): String = when (failure) {
+        is TlsFatalAlertReceived -> "TlsFatalAlertReceived"
+        is TlsFatalAlert -> "TlsFatalAlert"
+        is TlsException -> "TlsException"
+        else -> failure.javaClass.simpleName.ifEmpty { fallback }
     }
 
     private fun processUpstreamResponse(

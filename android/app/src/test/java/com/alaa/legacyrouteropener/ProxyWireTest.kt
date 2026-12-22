@@ -3,6 +3,8 @@ package com.alaa.legacyrouteropener
 import com.alaa.legacyrouteropener.data.network.client.DirectRouterHttpClient
 import com.alaa.legacyrouteropener.data.network.client.RouterHttpClient
 import com.alaa.legacyrouteropener.data.network.client.UpstreamResult
+import com.alaa.legacyrouteropener.data.network.client.UpstreamStage
+import com.alaa.legacyrouteropener.data.network.client.UpstreamStageException
 import com.alaa.legacyrouteropener.data.network.client.toConfig
 import com.alaa.legacyrouteropener.data.network.http.HttpWireCodec
 import com.alaa.legacyrouteropener.data.network.http.RouterRequest
@@ -30,9 +32,12 @@ import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.EOFException
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketException
 import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -334,6 +339,301 @@ class ProxyWireTest {
                 assertTrue(done.await(3, TimeUnit.SECONDS))
             }
         }
+        assertEquals(0, budget.used)
+    }
+
+    @Test fun implicitHttpsConnectTimeoutFallsBackToHttpAndCachesPort80() {
+        val budget = MemoryBudget()
+        val dials = mutableListOf<Pair<Int, Int>>()
+        val target = Endpoint.parse("192.168.1.1")
+        val loopback = InetAddress.getByName("127.0.0.1")
+        SocketRegistry().use { sockets ->
+            ServerSocket(0, 4, loopback).use { upstream ->
+                val serverThread = thread(isDaemon = true) {
+                    repeat(2) {
+                        upstream.accept().use { socket ->
+                            val head = HttpWireCodec.readRequest(socket.getInputStream())
+                            HttpWireCodec.body(socket.getInputStream(), head.headers, budget, false).close()
+                            val reply = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK"
+                            socket.getOutputStream().write(reply.toByteArray(Charsets.ISO_8859_1))
+                            socket.getOutputStream().flush()
+                        }
+                    }
+                }
+                val client = DirectRouterHttpClient(
+                    target = target,
+                    preset = HardwarePreset.find("auto"),
+                    budget = budget,
+                    sockets = sockets,
+                    blockedPort = 8080,
+                    origin = "http://test.localhost:8080",
+                    dnsResolver = { arrayOf(InetAddress.getByName("192.168.1.1")) },
+                    socketConnector = { socket, address, timeoutMs ->
+                        dials += address.port to timeoutMs
+                        if (address.port == 443) throw SocketTimeoutException("simulated 443 timeout")
+                        socket.connect(InetSocketAddress(loopback, upstream.localPort), timeoutMs)
+                    }
+                )
+                repeat(2) {
+                    WireBody(budget).use { reqBody ->
+                        val result = client.send(RouterRequest("GET", "/", emptyMap(), reqBody), "")
+                        result.response.use { res ->
+                            assertEquals(80, result.endpoint.port)
+                            assertFalse(result.endpoint.tls)
+                            assertEquals("HTTP", result.tlsInfo.protocol)
+                            assertEquals(200, res.status)
+                            assertEquals("OK", res.body.inputStream().reader().readText())
+                        }
+                    }
+                }
+                serverThread.join(3000)
+                assertFalse(serverThread.isAlive)
+            }
+        }
+        assertEquals(listOf(443 to 5_000, 80 to 5_000, 80 to 5_000), dials)
+
+        val bothTimeoutDials = mutableListOf<Pair<Int, Int>>()
+        SocketRegistry().use { sockets ->
+            val client = DirectRouterHttpClient(
+                target = target,
+                preset = HardwarePreset.find("auto"),
+                budget = budget,
+                sockets = sockets,
+                blockedPort = 8080,
+                origin = "http://test.localhost:8080",
+                dnsResolver = { arrayOf(InetAddress.getByName("192.168.1.1")) },
+                socketConnector = { _, address, timeoutMs ->
+                    bothTimeoutDials += address.port to timeoutMs
+                    throw SocketTimeoutException("simulated timeout")
+                }
+            )
+            WireBody(budget).use { reqBody ->
+                val error = assertThrows(UpstreamStageException::class.java) {
+                    client.send(RouterRequest("GET", "/", emptyMap(), reqBody), "")
+                }
+                assertEquals(UpstreamStage.CONNECT, error.stage)
+                assertEquals(80, error.port)
+                assertTrue(error.cause is SocketTimeoutException)
+            }
+        }
+        assertEquals(listOf(443 to 5_000, 80 to 5_000), bothTimeoutDials)
+        assertEquals(0, budget.used)
+    }
+
+    @Test fun explicitHttpsDoesNotFallBackToHttpOnConnectTimeout() {
+        for (raw in listOf("https://192.168.1.1", "192.168.1.1:443")) {
+            val budget = MemoryBudget()
+            val dials = mutableListOf<Pair<Int, Int>>()
+            SocketRegistry().use { sockets ->
+                val client = DirectRouterHttpClient(
+                    target = Endpoint.parse(raw),
+                    preset = HardwarePreset.find("auto"),
+                    budget = budget,
+                    sockets = sockets,
+                    blockedPort = 8080,
+                    origin = "http://test.localhost:8080",
+                    dnsResolver = { arrayOf(InetAddress.getByName("192.168.1.1")) },
+                    socketConnector = { _, address, timeoutMs ->
+                        dials += address.port to timeoutMs
+                        throw SocketTimeoutException("simulated timeout")
+                    }
+                )
+                WireBody(budget).use { reqBody ->
+                    val error = assertThrows(UpstreamStageException::class.java) {
+                        client.send(RouterRequest("GET", "/", emptyMap(), reqBody), "")
+                    }
+                    assertEquals(UpstreamStage.CONNECT, error.stage)
+                    assertEquals(443, error.port)
+                    assertTrue(error.cause is SocketTimeoutException)
+                }
+            }
+            assertEquals("Unexpected dials for $raw", listOf(443 to 10_000), dials)
+            assertEquals(0, budget.used)
+        }
+    }
+
+    @Test fun fallbackHttpSameHostHttpsRedirectDoesNotCachePort80() {
+        val cases = listOf(
+            "https://192.168.1.1/login" to listOf(443 to 5_000, 80 to 5_000, 443 to 5_000, 80 to 5_000),
+            "/login" to listOf(443 to 5_000, 80 to 5_000, 80 to 5_000)
+        )
+        for ((location, expectedDials) in cases) {
+            val budget = MemoryBudget()
+            val dials = mutableListOf<Pair<Int, Int>>()
+            val loopback = InetAddress.getByName("127.0.0.1")
+            SocketRegistry().use { sockets ->
+                ServerSocket(0, 4, loopback).use { upstream ->
+                    val serverThread = thread(isDaemon = true) {
+                        repeat(2) {
+                            upstream.accept().use { socket ->
+                                val head = HttpWireCodec.readRequest(socket.getInputStream())
+                                HttpWireCodec.body(socket.getInputStream(), head.headers, budget, false).close()
+                                val reply = "HTTP/1.1 302 Found\r\n" +
+                                    "Location: $location\r\n" +
+                                    "Content-Length: 0\r\n\r\n"
+                                socket.getOutputStream().write(reply.toByteArray(Charsets.ISO_8859_1))
+                                socket.getOutputStream().flush()
+                            }
+                        }
+                    }
+                    val client = DirectRouterHttpClient(
+                        target = Endpoint.parse("192.168.1.1"),
+                        preset = HardwarePreset.find("auto"),
+                        budget = budget,
+                        sockets = sockets,
+                        blockedPort = 8080,
+                        origin = "http://test.localhost:8080",
+                        dnsResolver = { arrayOf(InetAddress.getByName("192.168.1.1")) },
+                        socketConnector = { socket, address, timeoutMs ->
+                            dials += address.port to timeoutMs
+                            if (address.port == 443) throw SocketTimeoutException("simulated 443 timeout")
+                            socket.connect(InetSocketAddress(loopback, upstream.localPort), timeoutMs)
+                        }
+                    )
+                    repeat(2) {
+                        WireBody(budget).use { reqBody ->
+                            client.send(RouterRequest("GET", "/", emptyMap(), reqBody), "").response.use { res ->
+                                assertEquals(302, res.status)
+                                assertEquals(location, res.headers.first("location"))
+                            }
+                        }
+                    }
+                    serverThread.join(3000)
+                    assertFalse(serverThread.isAlive)
+                }
+            }
+            assertEquals("Unexpected dials for Location: $location", expectedDials, dials)
+            assertEquals(0, budget.used)
+        }
+    }
+
+    @Test fun errorLogsIncludeStagePortAndRedactQueryWithoutChangingErrorPage() {
+        val budget = MemoryBudget()
+        val loopback = InetAddress.getByName("127.0.0.1")
+
+        fun serveError(target: Endpoint, path: String, upstream: RouterHttpClient): Pair<String, List<String>> {
+            val logs = mutableListOf<String>()
+            val body = ProxyServer(
+                endpoint = target,
+                authority = "session.localhost:8080",
+                preset = HardwarePreset.find("auto"),
+                budget = budget,
+                upstream = upstream,
+                language = { AppLanguage.EN },
+                message = { _, key -> key },
+                telemetry = {},
+                log = { logs += it }
+            ).use { server ->
+                WireBody(budget).use { reqBody ->
+                    server.serve(RouterRequest("GET", path, emptyMap(), reqBody)).use { res ->
+                        assertEquals(502, res.status)
+                        res.body.inputStream().reader().readText()
+                    }
+                }
+            }
+            return body to logs
+        }
+
+        // 1. connect :443 timeout + unchanged 502 HTML + query redaction
+        SocketRegistry().use { sockets ->
+            val target = Endpoint.parse("https://192.168.1.1")
+            val client = DirectRouterHttpClient(
+                target = target,
+                preset = HardwarePreset.find("auto"),
+                budget = budget,
+                sockets = sockets,
+                blockedPort = 8080,
+                origin = "http://test.localhost:8080",
+                dnsResolver = { arrayOf(InetAddress.getByName("192.168.1.1")) },
+                socketConnector = { _, _, _ -> throw SocketTimeoutException("simulated timeout") }
+            )
+            val (html, logs) = serveError(target, "/index.cgi?token=secret", client)
+            assertTrue(logs.contains("[ERR] /index.cgi?<redacted> (connect :443, SocketTimeoutException)"))
+            assertTrue(html.contains("502 · 192.168.1.1"))
+            assertFalse(html.contains("connect"))
+            assertFalse(html.contains("SocketTimeoutException"))
+            assertFalse(html.contains("secret"))
+        }
+
+        // 2. tls :<port> TlsFatalAlert (clean FIN during handshake)
+        SocketRegistry().use { sockets ->
+            ServerSocket(0, 4, loopback).use { tlsFixture ->
+                val serverThread = thread(isDaemon = true) {
+                    repeat(3) {
+                        runCatching {
+                            tlsFixture.accept().use { socket ->
+                                socket.soTimeout = 3000
+                                socket.shutdownOutput()
+                                val input = socket.getInputStream()
+                                while (input.read() != -1) {
+                                    // Drain ClientHello so Windows sends FIN instead of RST.
+                                }
+                            }
+                        }
+                    }
+                }
+                val target = Endpoint.parse("https://127.0.0.1:${tlsFixture.localPort}")
+                val client = DirectRouterHttpClient(
+                    target = target,
+                    preset = HardwarePreset.find("auto"),
+                    budget = budget,
+                    sockets = sockets,
+                    blockedPort = 8080,
+                    origin = "http://test.localhost:8080"
+                )
+                val (_, logs) = serveError(target, "/tls?token=secret", client)
+                assertTrue(
+                    "Actual logs: $logs",
+                    logs.contains("[ERR] /tls?<redacted> (tls :${tlsFixture.localPort}, TlsFatalAlert)")
+                )
+                serverThread.join(3000)
+                assertFalse(serverThread.isAlive)
+            }
+        }
+
+        // 3. read :<port> EOFException
+        SocketRegistry().use { sockets ->
+            ServerSocket(0, 4, loopback).use { httpFixture ->
+                val serverThread = thread(isDaemon = true) {
+                    httpFixture.accept().use { socket ->
+                        val head = HttpWireCodec.readRequest(socket.getInputStream())
+                        HttpWireCodec.body(socket.getInputStream(), head.headers, budget, false).close()
+                    }
+                }
+                val target = Endpoint.parse("http://127.0.0.1:${httpFixture.localPort}")
+                val client = DirectRouterHttpClient(
+                    target = target,
+                    preset = HardwarePreset.find("auto"),
+                    budget = budget,
+                    sockets = sockets,
+                    blockedPort = 8080,
+                    origin = "http://test.localhost:8080"
+                )
+                val (_, logs) = serveError(target, "/read?token=secret", client)
+                assertTrue(
+                    "Actual logs: $logs",
+                    logs.contains("[ERR] /read?<redacted> (read :${httpFixture.localPort}, EOFException)")
+                )
+                serverThread.join(3000)
+                assertFalse(serverThread.isAlive)
+            }
+        }
+
+        // 4. write :80 SocketException and non-staged UnknownHostException
+        val writeClient = object : RouterHttpClient {
+            override fun send(request: RouterRequest, cookies: String): UpstreamResult =
+                throw UpstreamStageException(UpstreamStage.WRITE, 80, SocketException("broken pipe"))
+        }
+        val (_, writeLogs) = serveError(Endpoint.parse("http://192.168.1.1"), "/submit?pw=secret", writeClient)
+        assertTrue(writeLogs.contains("[ERR] /submit?<redacted> (write :80, SocketException)"))
+
+        val dnsClient = object : RouterHttpClient {
+            override fun send(request: RouterRequest, cookies: String): UpstreamResult =
+                throw UnknownHostException("router.invalid")
+        }
+        val (_, dnsLogs) = serveError(Endpoint.parse("http://192.168.1.1"), "/", dnsClient)
+        assertTrue(dnsLogs.contains("[ERR] / (UnknownHostException)"))
+
         assertEquals(0, budget.used)
     }
 
