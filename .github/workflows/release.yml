@@ -164,7 +164,9 @@ jobs:
   build-macos:
     name: Build macOS Release (${{ matrix.arch }})
     needs: prepare
-    runs-on: ${{ matrix.arch == 'amd64' && 'macos-15-intel' || 'macos-latest' }}
+    # Both architectures build on Intel: hosted arm64 runners can queue past the
+    # 15-minute acquisition limit. The arm64 binary is cross-compiled, not executed.
+    runs-on: macos-15-intel
     strategy:
       fail-fast: false
       matrix:
@@ -194,9 +196,27 @@ jobs:
         run: ./build-macos.sh "$VERSION" "${{ matrix.arch }}"
 
       - name: Verify --version output
+        if: matrix.arch == 'amd64'
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: ./verify-version.sh "legacy-router-opener-macos-${{ matrix.arch }}" "$VERSION"
+
+      - name: Verify architecture and code signature
+        env:
+          BINARY: legacy-router-opener-macos-${{ matrix.arch }}
+          EXPECTED_ARCH: ${{ matrix.arch == 'amd64' && 'x86_64' || 'arm64' }}
+        run: |
+          set -euo pipefail
+          archs="$(lipo -archs "$BINARY" | xargs)"
+          if [ "$archs" != "$EXPECTED_ARCH" ]; then
+            echo "Expected '$BINARY' to be $EXPECTED_ARCH, got '$archs'." >&2
+            exit 1
+          fi
+          # Apple Silicon refuses to run unsigned code; Go's linker ad-hoc signs arm64.
+          if [ "$EXPECTED_ARCH" = "arm64" ]; then
+            codesign --verify --verbose "$BINARY"
+          fi
+          echo "Verified $BINARY ($archs)"
 
       - name: Upload macOS artifact
         uses: actions/upload-artifact@v4
