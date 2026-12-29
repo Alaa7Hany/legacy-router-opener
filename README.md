@@ -9,7 +9,11 @@
 </p>
 
 <p align="center">
-  <a href="https://3laa.me/legacy-router-opener/">Website (English)</a> · <a href="https://3laa.me/legacy-router-opener/ar/">الموقع (العربية)</a> · <a href="https://apps.microsoft.com/detail/9PLR8BKXGW34">Microsoft Store</a> · <a href="https://play.google.com/store/apps/details?id=com.lol7harrr.legacyrouteropener">Google Play</a>
+  <a href="https://github.com/Alaa7Hany/legacy-router-opener/releases/latest"><img src="docs/badges/github-releases.svg" alt="Download from GitHub Releases" height="36"></a>
+  <a href="https://play.google.com/store/apps/details?id=com.lol7harrr.legacyrouteropener"><img src="docs/badges/google-play.svg" alt="Get it on Google Play" height="36"></a>
+  <a href="https://apps.microsoft.com/detail/9PLR8BKXGW34"><img src="docs/badges/microsoft-store.svg" alt="Get it from Microsoft Store" height="36"></a>
+  <a href="https://3laa.me/legacy-router-opener/"><img src="docs/badges/website-en.svg" alt="Website (English)" height="36"></a>
+  <a href="https://3laa.me/legacy-router-opener/ar/"><img src="docs/badges/website-ar.svg" alt="الموقع (العربية)" height="36"></a>
 </p>
 
 <table align="center">
@@ -27,10 +31,8 @@
 
 ### Windows
 
-[![Get it from Microsoft](https://img.shields.io/badge/Microsoft_Store-Install-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://apps.microsoft.com/detail/9PLR8BKXGW34)
-
-- **Recommended — Microsoft Store** *(signed by Microsoft, no SmartScreen warning)*: Install from the [Microsoft Store](https://apps.microsoft.com/detail/9PLR8BKXGW34), then follow **Run the bridge** below.
-- **Portable / Offline (`.exe`):** Download `legacy-router-opener.exe` from [GitHub Releases](https://github.com/Alaa7Hany/legacy-router-opener/releases) and double-click it — no install or runtime needed. Then follow **Run the bridge** below.
+- **Direct download (portable `.exe`):** Download `legacy-router-opener.exe` from [GitHub Releases](https://github.com/Alaa7Hany/legacy-router-opener/releases) and double-click it — no install or runtime needed. Then follow **Run the bridge** below.
+- **Microsoft Store:** Install from the [Microsoft Store](https://apps.microsoft.com/detail/9PLR8BKXGW34) (signed by Microsoft, no SmartScreen warning), then follow **Run the bridge** below.
 
 > **Windows SmartScreen:** The [Microsoft Store](https://apps.microsoft.com/detail/9PLR8BKXGW34) build is signed by Microsoft and avoids the SmartScreen prompt. The standalone portable `.exe` from GitHub Releases is unsigned — click **More info** → **Run anyway** if prompted.
 > Releases are built cleanly by GitHub Actions with `SHA256SUMS.txt` (`Get-FileHash .\legacy-router-opener.exe -Algorithm SHA256`).
@@ -67,10 +69,8 @@
 
 ### Android (Android 8.0+ / API 26+)
 
-[![Get it on Google Play](https://img.shields.io/badge/Google_Play-Install-01875F?style=for-the-badge&logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=com.lol7harrr.legacyrouteropener)
-
-- **Recommended — Google Play** *(automatic updates, no "unknown apps" prompt)*: Install from [Google Play](https://play.google.com/store/apps/details?id=com.lol7harrr.legacyrouteropener), then follow the steps below.
-- **Direct / Offline (`.apk`):** Download `legacy-router-opener.apk` from [GitHub Releases](https://github.com/Alaa7Hany/legacy-router-opener/releases) and install it (or run `adb install legacy-router-opener.apk`). Then follow the steps below.
+- **Direct download (signed `.apk`):** Download `legacy-router-opener.apk` from [GitHub Releases](https://github.com/Alaa7Hany/legacy-router-opener/releases) and install it (or run `adb install legacy-router-opener.apk`). Then follow the steps below.
+- **Google Play:** Install from [Google Play](https://play.google.com/store/apps/details?id=com.lol7harrr.legacyrouteropener) (automatic updates), then follow the steps below.
 
 1. Tap **Open router page** to use the built-in viewer, or **Open in external browser** (Chrome, Edge, Firefox, Samsung Internet) — includes a built-in **English & العربية RTL** toggle.
 2. Expand **Change device** to pick a target IP or device profile; tap **Stop local proxy** (in-app or from the notification) when done.
