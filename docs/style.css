@@ -272,6 +272,10 @@
     .download-row {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+
+    .download-row > .btn:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
   }
 
   .btn {

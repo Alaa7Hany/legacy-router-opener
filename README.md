@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://3laa.me/legacy-router-opener/">Website (English)</a> · <a href="https://3laa.me/legacy-router-opener/ar/">الموقع (العربية)</a> · <a href="https://apps.microsoft.com/detail/9PLR8BKXGW34">Microsoft Store</a>
+  <a href="https://3laa.me/legacy-router-opener/">Website (English)</a> · <a href="https://3laa.me/legacy-router-opener/ar/">الموقع (العربية)</a> · <a href="https://apps.microsoft.com/detail/9PLR8BKXGW34">Microsoft Store</a> · <a href="https://play.google.com/store/apps/details?id=com.lol7harrr.legacyrouteropener">Google Play</a>
 </p>
 
 <table align="center">
@@ -67,11 +67,15 @@
 
 ### Android (Android 8.0+ / API 26+)
 
-1. Download `legacy-router-opener.apk` from [GitHub Releases](https://github.com/Alaa7Hany/legacy-router-opener/releases) and install it (or run `adb install legacy-router-opener.apk`).
-2. Tap **Open router page** to use the built-in viewer, or **Open in external browser** (Chrome, Edge, Firefox, Samsung Internet) — includes a built-in **English & العربية RTL** toggle.
-3. Expand **Change device** to pick a target IP or device profile; tap **Stop local proxy** (in-app or from the notification) when done.
+[![Get it on Google Play](https://img.shields.io/badge/Google_Play-Install-01875F?style=for-the-badge&logo=googleplay&logoColor=white)](https://play.google.com/store/apps/details?id=com.lol7harrr.legacyrouteropener)
 
-> **APK Verification:** Verify downloads against `SHA256SUMS.txt` and the official APK signing certificate SHA-256 fingerprint:
+- **Recommended — Google Play** *(automatic updates, no "unknown apps" prompt)*: Install from [Google Play](https://play.google.com/store/apps/details?id=com.lol7harrr.legacyrouteropener), then follow the steps below.
+- **Direct / Offline (`.apk`):** Download `legacy-router-opener.apk` from [GitHub Releases](https://github.com/Alaa7Hany/legacy-router-opener/releases) and install it (or run `adb install legacy-router-opener.apk`). Then follow the steps below.
+
+1. Tap **Open router page** to use the built-in viewer, or **Open in external browser** (Chrome, Edge, Firefox, Samsung Internet) — includes a built-in **English & العربية RTL** toggle.
+2. Expand **Change device** to pick a target IP or device profile; tap **Stop local proxy** (in-app or from the notification) when done.
+
+> **APK Verification:** The Google Play and GitHub Releases builds use the exact same signing certificate. Verify direct downloads against `SHA256SUMS.txt` and the official APK signing certificate SHA-256 fingerprint:
 > `28c3e864cf3aa9005bbe38bff68a2b152e256d18940e2189d7bc7987b5a26fb4`
 
 ## What It Fixes
